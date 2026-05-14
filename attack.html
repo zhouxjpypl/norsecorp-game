@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="description" content="NorseCorp - 级联攻击模拟器，一款策略黑客游戏">
+    <meta name="author" content="NorseCorp">
+    <title>NorseCorp: 级联攻击模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #03070f;
+            font-family: 'Courier New', 'Fira Code', 'Monaco', monospace;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0f1a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2aff6e;
+            border-radius: 3px;
+        }
+
+        .game-wrapper {
+            max-width: 1600px;
+            width: 100%;
+            background: #0a0f1a;
+            border: 2px solid #2aff6e;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(42, 255, 110, 0.2);
+        }
+
+        /* HUD */
+        .hud {
+            background: #050a12;
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #2aff6e;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .resource-item {
+            color: #2aff6e;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .resource-value {
+            color: #88ffaa;
+            font-size: 22px;
+            font-weight: bold;
+            margin-left: 6px;
+        }
+
+        .buy-btn {
+            background: transparent;
+            border: 1px solid #2aff6e;
+            color: #2aff6e;
+            padding: 2px 10px;
+            font-family: monospace;
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-left: 10px;
+            transition: all 0.2s;
+        }
+
+        .buy-btn:hover {
+            background: #2aff6e;
+            color: #03070f;
+            box-shadow: 0 0 8px #2aff6e;
+        }
+
+        /* 主布局 */
+        .main-content {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+        }
+
+        /* 地图区域 */
+        .map-container {
+            flex: 3;
+            min-width: 550px;
+            padding: 20px;
+            background: #0c1120;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .map-title {
+            color: #2aff6e;
+            font-size: 12px;
+            margin-bottom: 18px;
+            letter-spacing: 2px;
+            position: sticky;
+            top: 0;
+            background: #0c1120;
+            padding: 5px 0;
+            z-index: 5;
+        }
+
+        .server-map {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .server-tier {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .tier-label {
+            text-align: center;
+            color: #5aff8a;
+            font-size: 11px;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        /* 服务器卡片 */
+        .server-node {
+            background: #0f1725;
+            border: 1px solid #2a3a4a;
+            border-radius: 12px;
+            padding: 10px 12px;
+            width: 135px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .server-node:hover:not(.destroyed) {
+            transform: translateY(-3px);
+            border-color: #2aff6e;
+            box-shadow: 0 0 12px rgba(42, 255, 110, 0.3);
+        }
+
+        .server-node.destroyed {
+            opacity: 0.35;
+            filter: grayscale(0.7);
+            border-color: #ff3366;
+            cursor: not-allowed;
+        }
+
+        .server-name {
+            font-weight: bold;
+            font-size: 11px;
+            color: #aaffcc;
+            white-space: nowrap;
+            overflow-x: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .server-type {
+            font-size: 9px;
+            color: #88ddff;
+            margin: 4px 0;
+        }
+
+        .server-health {
+            font-size: 10px;
+            color: #ffaa66;
+            margin-top: 5px;
+        }
+
+        .health-bar {
+            height: 4px;
+            background: #2a2a2a;
+            border-radius: 2px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            width: 100%;
+            background: #2aff6e;
+            transition: width 0.2s;
+        }
+
+        .health-fill.low {
+            background: #ff6644;
+        }
+
+        .dependency-line {
+            font-size: 8px;
+            color: #6a9a8a;
+            margin-top: 5px;
+            text-align: center;
+            white-space: nowrap;
+            overflow-x: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 控制台 */
+        .console {
+            flex: 1.2;
+            min-width: 270px;
+            background: #080c14;
+            border-left: 1px solid #1e3a2f;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .attack-panel {
+            padding: 20px;
+            border-bottom: 1px solid #1e3a2f;
+        }
+
+        .attack-title {
+            color: #2aff6e;
+            font-size: 12px;
+            margin-bottom: 15px;
+        }
+
+        .attack-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .attack-btn {
+            background: transparent;
+            border: 1px solid #ff6688;
+            color: #ff88aa;
+            padding: 8px 14px;
+            font-family: monospace;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .attack-btn:hover:not(:disabled) {
+            background: #ff6688;
+            color: #03070f;
+            box-shadow: 0 0 10px #ff6688;
+        }
+
+        .attack-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .selected-info {
+            background: #0f1725;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            color: #aaffcc;
+            font-size: 11px;
+        }
+
+        .selected-name {
+            color: #88ffaa;
+            font-weight: bold;
+        }
+
+        .log-area {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            max-height: 280px;
+        }
+
+        .log-line {
+            font-size: 10px;
+            padding: 5px 0;
+            border-left: 2px solid #2aff6e;
+            padding-left: 8px;
+            margin-bottom: 5px;
+            color: #aaffcc;
+            word-break: break-word;
+        }
+
+        .log-error {
+            border-left-color: #ff6688;
+            color: #ffaaaa;
+        }
+
+        .log-success {
+            border-left-color: #2aff6e;
+            color: #88ffaa;
+        }
+
+        .log-warning {
+            border-left-color: #ffaa44;
+            color: #ffcc88;
+        }
+
+        .reset-btn {
+            background: transparent;
+            border: 1px solid #2aff6e;
+            color: #2aff6e;
+            padding: 8px;
+            width: 100%;
+            font-family: monospace;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: all 0.2s;
+            border-radius: 6px;
+        }
+
+        .reset-btn:hover {
+            background: #2aff6e;
+            color: #03070f;
+        }
+
+        /* 游戏结束弹窗 */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.94);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .overlay-content {
+            background: #0a0f1a;
+            border: 2px solid #2aff6e;
+            padding: 35px 55px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(42, 255, 110, 0.3);
+            border-radius: 16px;
+        }
+
+        .overlay-content div {
+            color: #2aff6e;
+            font-size: 26px;
+            font-weight: bold;
+            text-shadow: 0 0 8px #2aff6e;
+            letter-spacing: 2px;
+        }
+
+        .overlay-content button {
+            margin-top: 28px;
+            padding: 10px 28px;
+            background: transparent;
+            border: 1px solid #2aff6e;
+            color: #2aff6e;
+            font-family: monospace;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 8px;
+        }
+
+        .overlay-content button:hover {
+            background: #2aff6e;
+            color: #03070f;
+        }
+
+        @media (max-width: 900px) {
+            .server-node { width: 115px; padding: 8px; }
+            .server-name { font-size: 9px; }
+            .hud { font-size: 11px; }
+            .resource-value { font-size: 16px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div class="hud">
+        <div class="resource-item">⚡ NORSE-CORP · 主动渗透协议</div>
+        <div class="resource-item">🧠 算力: <span class="resource-value" id="energyVal">120</span> / 120</div>
+        <div class="resource-item">
+            🔓 漏洞库存: <span class="resource-value" id="exploitVal">2</span>
+            <button class="buy-btn" id="buyExploitBtn">购买 (70算力)</button>
+        </div>
+        <div class="resource-item">🎯 核心剩余: <span class="resource-value" id="coresLeft">5</span> / 5</div>
+    </div>
+
+    <div class="main-content">
+        <div class="map-container">
+            <div class="map-title">🌐 目标网络拓扑图 (35节点) | 点击服务器选择目标</div>
+            <div class="server-map" id="serverMap"></div>
+        </div>
+
+        <div class="console">
+            <div class="attack-panel">
+                <div class="attack-title">⚔️ 选择攻击方式</div>
+                <div class="attack-buttons">
+                    <button class="attack-btn" data-attack="virus">🦠 病毒注入 (15-25)</button>
+                    <button class="attack-btn" data-attack="ddos">🌊 DDoS洪流 (25-35)</button>
+                    <button class="attack-btn" data-attack="exploit">⚡ 零日漏洞 (45-65)</button>
+                </div>
+                <div class="selected-info" id="selectedInfo">
+                    ⚠️ 未选择目标
+                </div>
+                <button class="reset-btn" id="resetBtn">⟳ 重置渗透行动</button>
+            </div>
+            <div class="log-area" id="logPanel">
+                <div class="log-line log-success">> 北欧军团已就绪 v2.0</div>
+                <div class="log-line">> 目标网络包含35台服务器，5层依赖架构</div>
+                <div class="log-line">> 摧毁全部5台灾备核心服务器即可获胜</div>
+                <div class="log-line">> 🔓 获取漏洞: 摧毁整层 | 连杀≥4台 | 购买(70算力)</div>
+                <div class="log-line">> ⚠️ 敌方会缓慢反击，注意资源管理</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="overlay hidden" id="gameOverlay">
+    <div class="overlay-content">
+        <div id="overlayMessage">🏆 胜利 🏆<br>北欧军团成功瓦解敌方网络</div>
+        <button onclick="location.reload()">重新作战</button>
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    // 35台服务器数据 - 5层依赖架构
+    // ============================================================
+    const serverData = {
+        // ---------- 第1层：边缘接入层 (8台) ----------
+        edge_1: { id: "edge_1", name: "CDN-北美", type: "边缘分发", tier: 1, health: 55, maxHealth: 55, children: ["app_1", "app_2"], parent: [], cost: { virus: 12, ddos: 18, exploit: 1 } },
+        edge_2: { id: "edge_2", name: "CDN-欧洲", type: "边缘分发", tier: 1, health: 55, maxHealth: 55, children: ["app_2", "app_3"], parent: [], cost: { virus: 12, ddos: 18, exploit: 1 } },
+        edge_3: { id: "edge_3", name: "CDN-亚洲", type: "边缘分发", tier: 1, health: 55, maxHealth: 55, children: ["app_1", "app_4"], parent: [], cost: { virus: 12, ddos: 18, exploit: 1 } },
+        edge_4: { id: "edge_4", name: "LB-主中心", type: "负载均衡", tier: 1, health: 65, maxHealth: 65, children: ["app_3", "app_5"], parent: [], cost: { virus: 14, ddos: 20, exploit: 1 } },
+        edge_5: { id: "edge_5", name: "LB-备份中心", type: "负载均衡", tier: 1, health: 60, maxHealth: 60, children: ["app_4", "app_6"], parent: [], cost: { virus: 14, ddos: 20, exploit: 1 } },
+        edge_6: { id: "edge_6", name: "DNS-主", type: "域名解析", tier: 1, health: 50, maxHealth: 50, children: ["app_1", "app_7"], parent: [], cost: { virus: 10, ddos: 15, exploit: 1 } },
+        edge_7: { id: "edge_7", name: "DNS-辅", type: "域名解析", tier: 1, health: 50, maxHealth: 50, children: ["app_5", "app_8"], parent: [], cost: { virus: 10, ddos: 15, exploit: 1 } },
+        edge_8: { id: "edge_8", name: "边缘网关", type: "安全网关", tier: 1, health: 70, maxHealth: 70, children: ["app_6", "app_7"], parent: [], cost: { virus: 16, ddos: 22, exploit: 1 } },
+
+        // ---------- 第2层：应用服务层 (8台) ----------
+        app_1: { id: "app_1", name: "用户认证", type: "身份服务", tier: 2, health: 75, maxHealth: 75, children: ["data_1", "cache_1"], parent: ["edge_1", "edge_3", "edge_6"], cost: { virus: 18, ddos: 24, exploit: 1 } },
+        app_2: { id: "app_2", name: "订单系统", type: "交易服务", tier: 2, health: 80, maxHealth: 80, children: ["data_2", "queue_1"], parent: ["edge_1", "edge_2"], cost: { virus: 18, ddos: 24, exploit: 1 } },
+        app_3: { id: "app_3", name: "商品目录", type: "产品服务", tier: 2, health: 70, maxHealth: 70, children: ["data_3", "cache_2"], parent: ["edge_2", "edge_4"], cost: { virus: 16, ddos: 22, exploit: 1 } },
+        app_4: { id: "app_4", name: "购物车", type: "状态服务", tier: 2, health: 65, maxHealth: 65, children: ["cache_1", "queue_2"], parent: ["edge_3", "edge_5"], cost: { virus: 16, ddos: 22, exploit: 1 } },
+        app_5: { id: "app_5", name: "支付网关", type: "金融服务", tier: 2, health: 85, maxHealth: 85, children: ["data_2", "data_4"], parent: ["edge_4", "edge_7"], cost: { virus: 22, ddos: 28, exploit: 2 } },
+        app_6: { id: "app_6", name: "物流系统", type: "配送服务", tier: 2, health: 70, maxHealth: 70, children: ["data_3", "queue_1"], parent: ["edge_5", "edge_8"], cost: { virus: 17, ddos: 23, exploit: 1 } },
+        app_7: { id: "app_7", name: "消息推送", type: "通知服务", tier: 2, health: 60, maxHealth: 60, children: ["queue_2", "cache_3"], parent: ["edge_6", "edge_8"], cost: { virus: 14, ddos: 20, exploit: 1 } },
+        app_8: { id: "app_8", name: "数据分析", type: "BI服务", tier: 2, health: 75, maxHealth: 75, children: ["data_4", "cache_3"], parent: ["edge_7"], cost: { virus: 18, ddos: 24, exploit: 1 } },
+
+        // ---------- 第3层：数据缓存层 (7台) ----------
+        data_1: { id: "data_1", name: "用户数据库", type: "MySQL集群", tier: 3, health: 100, maxHealth: 100, children: ["core_1", "backup_1"], parent: ["app_1"], cost: { virus: 28, ddos: 36, exploit: 2 } },
+        data_2: { id: "data_2", name: "订单数据库", type: "PostgreSQL", tier: 3, health: 105, maxHealth: 105, children: ["core_2", "backup_2"], parent: ["app_2", "app_5"], cost: { virus: 28, ddos: 36, exploit: 2 } },
+        data_3: { id: "data_3", name: "商品数据库", type: "MongoDB", tier: 3, health: 90, maxHealth: 90, children: ["core_3"], parent: ["app_3", "app_6"], cost: { virus: 24, ddos: 32, exploit: 2 } },
+        data_4: { id: "data_4", name: "支付数据库", type: "加密DB", tier: 3, health: 110, maxHealth: 110, children: ["core_4", "backup_3"], parent: ["app_5", "app_8"], cost: { virus: 30, ddos: 38, exploit: 2 } },
+        cache_1: { id: "cache_1", name: "Redis-用户", type: "缓存", tier: 3, health: 65, maxHealth: 65, children: [], parent: ["app_1", "app_4"], cost: { virus: 15, ddos: 22, exploit: 1 } },
+        cache_2: { id: "cache_2", name: "Redis-商品", type: "缓存", tier: 3, health: 65, maxHealth: 65, children: [], parent: ["app_3"], cost: { virus: 15, ddos: 22, exploit: 1 } },
+        cache_3: { id: "cache_3", name: "Redis-会话", type: "缓存", tier: 3, health: 60, maxHealth: 60, children: [], parent: ["app_7", "app_8"], cost: { virus: 14, ddos: 20, exploit: 1 } },
+        queue_1: { id: "queue_1", name: "RabbitMQ", type: "消息队列", tier: 3, health: 70, maxHealth: 70, children: [], parent: ["app_2", "app_6"], cost: { virus: 16, ddos: 23, exploit: 1 } },
+        queue_2: { id: "queue_2", name: "Kafka", type: "消息队列", tier: 3, health: 75, maxHealth: 75, children: [], parent: ["app_4", "app_7"], cost: { virus: 17, ddos: 24, exploit: 1 } },
+
+        // ---------- 第4层：核心数据库层 (7台) ----------
+        core_1: { id: "core_1", name: "核心-用户主库", type: "主数据库", tier: 4, health: 130, maxHealth: 130, children: ["coredata_1"], parent: ["data_1"], cost: { virus: 35, ddos: 45, exploit: 3 } },
+        core_2: { id: "core_2", name: "核心-订单主库", type: "主数据库", tier: 4, health: 135, maxHealth: 135, children: ["coredata_2"], parent: ["data_2"], cost: { virus: 35, ddos: 45, exploit: 3 } },
+        core_3: { id: "core_3", name: "核心-商品主库", type: "主数据库", tier: 4, health: 120, maxHealth: 120, children: ["coredata_3"], parent: ["data_3"], cost: { virus: 32, ddos: 42, exploit: 2 } },
+        core_4: { id: "core_4", name: "核心-支付主库", type: "主数据库", tier: 4, health: 140, maxHealth: 140, children: ["coredata_4"], parent: ["data_4"], cost: { virus: 38, ddos: 48, exploit: 3 } },
+        core_5: { id: "core_5", name: "核心-日志主库", type: "主数据库", tier: 4, health: 100, maxHealth: 100, children: ["coredata_5"], parent: ["data_1", "data_3"], cost: { virus: 28, ddos: 36, exploit: 2 } },
+        core_6: { id: "core_6", name: "核心-配置中心", type: "配置库", tier: 4, health: 95, maxHealth: 95, children: [], parent: ["data_2", "data_4"], cost: { virus: 26, ddos: 34, exploit: 2 } },
+        core_7: { id: "core_7", name: "核心-密钥库", type: "加密库", tier: 4, health: 110, maxHealth: 110, children: [], parent: ["data_4", "core_4"], cost: { virus: 30, ddos: 40, exploit: 2 } },
+
+        // ---------- 第5层：灾备核心层 (5台 - 最终目标) ----------
+        coredata_1: { id: "coredata_1", name: "灾备-用户", type: "🏆 最终核心", tier: 5, health: 150, maxHealth: 150, children: [], parent: ["core_1"], cost: { virus: 45, ddos: 60, exploit: 4 } },
+        coredata_2: { id: "coredata_2", name: "灾备-订单", type: "🏆 最终核心", tier: 5, health: 155, maxHealth: 155, children: [], parent: ["core_2"], cost: { virus: 45, ddos: 60, exploit: 4 } },
+        coredata_3: { id: "coredata_3", name: "灾备-商品", type: "🏆 最终核心", tier: 5, health: 140, maxHealth: 140, children: [], parent: ["core_3"], cost: { virus: 42, ddos: 56, exploit: 3 } },
+        coredata_4: { id: "coredata_4", name: "灾备-支付", type: "🏆 最终核心", tier: 5, health: 160, maxHealth: 160, children: [], parent: ["core_4"], cost: { virus: 48, ddos: 65, exploit: 4 } },
+        coredata_5: { id: "coredata_5", name: "灾备-日志", type: "🏆 最终核心", tier: 5, health: 130, maxHealth: 130, children: [], parent: ["core_5"], cost: { virus: 40, ddos: 52, exploit: 3 } }
+    };
+
+    // ========== 游戏状态 ==========
+    let servers = JSON.parse(JSON.stringify(serverData));
+    let energy = 120;
+    let maxEnergy = 120;
+    let exploits = 2;
+    let selectedServerId = null;
+    let gameActive = true;
+
+    // 层级统计（用于整层摧毁奖励）
+    let tierCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let tierRewarded = { 1: false, 2: false, 3: false, 4: false, 5: false };
+
+    function initTierCounts() {
+        for (let id in serverData) {
+            let t = serverData[id].tier;
+            if (tierCounts[t] !== undefined) tierCounts[t]++;
+        }
+    }
+    initTierCounts();
+
+    // 定时器
+    let enemyCounterInterval = null;
+    let regenInterval = null;
+
+    // ========== 辅助函数 ==========
+    function addLog(msg, type = "info") {
+        const logDiv = document.getElementById('logPanel');
+        const line = document.createElement('div');
+        line.className = `log-line log-${type}`;
+        const time = new Date().toLocaleTimeString();
+        line.innerHTML = `[${time}] ${msg}`;
+        logDiv.appendChild(line);
+        line.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // 限制日志数量
+        while (logDiv.children.length > 100) logDiv.removeChild(logDiv.firstChild);
+    }
+
+    function updateUI() {
+        document.getElementById('energyVal').innerText = Math.floor(energy);
+        document.getElementById('exploitVal').innerText = exploits;
+
+        let coresLeft = 0;
+        for (let id of ["coredata_1", "coredata_2", "coredata_3", "coredata_4", "coredata_5"]) {
+            if (servers[id] && servers[id].health > 0) coresLeft++;
+        }
+        document.getElementById('coresLeft').innerHTML = `${coresLeft} / 5`;
+
+        if (coresLeft === 0 && gameActive) gameWin();
+
+        renderMap();
+
+        const infoDiv = document.getElementById('selectedInfo');
+        if (selectedServerId && servers[selectedServerId] && servers[selectedServerId].health > 0) {
+            const s = servers[selectedServerId];
+            infoDiv.innerHTML = `
+                🎯 当前目标: <span class="selected-name">${s.name}</span><br>
+                ❤️ 生命: ${Math.max(0, s.health)}/${s.maxHealth}<br>
+                🦠 病毒: ${s.cost.virus}能 | 🌊 DDoS: ${s.cost.ddos}能 | ⚡ 漏洞: ${s.cost.exploit}库存
+            `;
+        } else {
+            infoDiv.innerHTML = '⚠️ 未选择目标 (点击地图上的服务器)';
+            selectedServerId = null;
+        }
+    }
+
+    // 级联摧毁（返回摧毁数量）
+    function cascadeDestroy(serverId, isFirst = true) {
+        const server = servers[serverId];
+        if (!server || server.health <= 0) return 0;
+
+        server.health = 0;
+        let destroyed = 1;
+        addLog(`💀 级联崩溃: ${server.name} 因依赖链失效而宕机`, "error");
+
+        if (server.children && server.children.length) {
+            for (let childId of server.children) {
+                if (servers[childId] && servers[childId].health > 0) {
+                    destroyed += cascadeDestroy(childId, false);
+                }
+            }
+        }
+
+        if (isFirst && destroyed >= 4) {
+            exploits++;
+            addLog(`🔥 连杀奖励！摧毁 ${destroyed} 台服务器，获得 +1 漏洞`, "success");
+        }
+
+        return destroyed;
+    }
+
+    // 孤儿节点检测
+    function checkOrphanCascade() {
+        let cascaded = false;
+        for (let [id, server] of Object.entries(servers)) {
+            if (server.health > 0 && server.parent && server.parent.length > 0) {
+                let allParentsDead = server.parent.every(pid => !servers[pid] || servers[pid].health <= 0);
+                if (allParentsDead) {
+                    cascadeDestroy(id, false);
+                    cascaded = true;
+                }
+            }
+        }
+        if (cascaded) updateUI();
+    }
+
+    // 整层摧毁奖励
+    function checkTierCompletion() {
+        let aliveInTier = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        for (let id in servers) {
+            let t = servers[id].tier;
+            if (servers[id].health > 0 && aliveInTier[t] !== undefined) aliveInTier[t]++;
+        }
+
+        for (let t = 1; t <= 5; t++) {
+            if (!tierRewarded[t] && aliveInTier[t] === 0 && tierCounts[t] > 0) {
+                tierRewarded[t] = true;
+                exploits++;
+                addLog(`🏆 成就: 完全摧毁第${t}层网络！获得 +1 漏洞`, "success");
+                updateUI();
+            }
+        }
+    }
+
+    // ========== 攻击系统 ==========
+    function attackServer(serverId, attackType) {
+        if (!gameActive) return false;
+        const server = servers[serverId];
+        if (!server || server.health <= 0) {
+            addLog(`目标 ${server?.name} 已被摧毁`, "warning");
+            return false;
+        }
+
+        let cost = 0, damage = 0, attackName = "";
+        switch(attackType) {
+            case "virus":
+                cost = server.cost.virus;
+                damage = Math.floor(22 + Math.random() * 12);
+                attackName = "🦠 病毒注入";
+                break;
+            case "ddos":
+                cost = server.cost.ddos;
+                damage = Math.floor(32 + Math.random() * 15);
+                attackName = "🌊 DDoS洪流";
+                break;
+            case "exploit":
+                if (exploits < server.cost.exploit) {
+                    addLog(`漏洞不足，需要 ${server.cost.exploit} 个漏洞`, "warning");
+                    return false;
+                }
+                cost = 0;
+                damage = Math.floor(50 + Math.random() * 25);
+                attackName = "⚡ 零日漏洞";
+                exploits -= server.cost.exploit;
+                break;
+            default: return false;
+        }
+
+        if (attackType !== "exploit" && energy < cost) {
+            addLog(`算力不足 (${energy}/${cost})`, "warning");
+            return false;
+        }
+        if (attackType !== "exploit") energy -= cost;
+
+        let oldHealth = server.health;
+        server.health = Math.max(0, server.health - damage);
+        addLog(`${attackName} 对 ${server.name} 造成 ${oldHealth - server.health} 伤害`, "error");
+
+        if (server.health <= 0) {
+            addLog(`✅ ${server.name} 已被摧毁！`, "success");
+            let cascadeCount = 0;
+            if (server.children && server.children.length) {
+                addLog(`⚠️ 触发依赖链，级联传播中...`, "warning");
+                for (let childId of server.children) {
+                    if (servers[childId] && servers[childId].health > 0) {
+                        cascadeCount += cascadeDestroy(childId, false);
+                    }
+                }
+            }
+            let total = 1 + cascadeCount;
+            if (total >= 4) {
+                exploits++;
+                addLog(`🔥 连杀！共摧毁 ${total} 台，获得 +1 漏洞`, "success");
+            }
+        }
+
+        updateUI();
+        checkOrphanCascade();
+        checkTierCompletion();
+        return true;
+    }
+
+    // ========== 敌方反击（缓慢） ==========
+    function enemyCounter() {
+        if (!gameActive) return;
+
+        // 25%概率触发反击
+        if (Math.random() > 0.25) return;
+
+        let aliveEnemies = Object.values(servers).filter(s => s.health > 0);
+        if (aliveEnemies.length === 0) return;
+
+        let action = Math.floor(Math.random() * 3);
+
+        if (action === 0 && energy > 5) {
+            // 偷算力
+            let steal = Math.floor(5 + Math.random() * 10);
+            energy = Math.max(0, energy - steal);
+            addLog(`⚠️ 敌方发动反击，偷取了 ${steal} 点算力！`, "warning");
+            if (energy <= 0) energy = 5;
+        }
+        else if (action === 1 && exploits > 0 && Math.random() < 0.3) {
+            // 偷漏洞（较低概率）
+            let stealExploit = 1;
+            exploits = Math.max(0, exploits - stealExploit);
+            addLog(`⚠️ 敌方渗透成功，偷取了 1 个漏洞库存！`, "warning");
+        }
+        else if (action === 2) {
+            // 修复自己
+            let target = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
+            if (target && target.health > 0 && target.health < target.maxHealth) {
+                let heal = Math.floor(5 + Math.random() * 10);
+                target.health = Math.min(target.maxHealth, target.health + heal);
+                addLog(`🛡️ 敌方 ${target.name} 自我修复了 ${heal} 生命值`, "warning");
+            }
+        }
+
+        updateUI();
+    }
+
+    // 资源恢复
+    function regenResources() {
+        if (!gameActive) return;
+        energy = Math.min(maxEnergy, energy + 1.5);
+        updateUI();
+    }
+
+    // ========== 渲染地图 ==========
+    function renderMap() {
+        const container = document.getElementById('serverMap');
+        container.innerHTML = '';
+
+        const tierNames = { 1: "🌐 边缘接入层", 2: "⚙️ 应用服务层", 3: "💾 数据缓存层", 4: "🔒 核心数据库层", 5: "🏆 灾备核心层" };
+
+        for (let tier = 1; tier <= 5; tier++) {
+            let tierServers = Object.values(servers).filter(s => s.tier === tier);
+            if (tierServers.length === 0) continue;
+
+            const tierDiv = document.createElement('div');
+            tierDiv.style.marginBottom = '24px';
+            tierDiv.innerHTML = `<div class="tier-label">${tierNames[tier]}</div><div class="server-tier" id="tier-${tier}"></div>`;
+            container.appendChild(tierDiv);
+
+            const tierContainer = tierDiv.querySelector(`.server-tier`);
+            tierServers.forEach(server => {
+                const isDead = server.health <= 0;
+                const healthPercent = (server.health / server.maxHealth) * 100;
+                const card = document.createElement('div');
+                card.className = `server-node ${isDead ? 'destroyed' : ''}`;
+                card.setAttribute('data-id', server.id);
+                card.innerHTML = `
+                    <div class="server-name">${isDead ? '💀 ' : '🖧 '}${server.name}</div>
+                    <div class="server-type">${server.type}</div>
+                    <div class="server-health">❤️ ${Math.max(0, server.health)}/${server.maxHealth}</div>
+                    <div class="health-bar"><div class="health-fill ${healthPercent < 30 ? 'low' : ''}" style="width:${healthPercent}%"></div></div>
+                    ${server.children && server.children.length ? `<div class="dependency-line">⬇️ ${server.children.length}子</div>` : ''}
+                `;
+                card.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (!isDead && gameActive) {
+                        selectedServerId = server.id;
+                        updateUI();
+                        addLog(`选中目标: ${server.name}`, "info");
+                    }
+                });
+                tierContainer.appendChild(card);
+            });
+        }
+    }
+
+    function gameWin() {
+        gameActive = false;
+        if (enemyCounterInterval) clearInterval(enemyCounterInterval);
+        if (regenInterval) clearInterval(regenInterval);
+        addLog("🏆 胜利！所有灾备核心已被摧毁", "success");
+        const overlay = document.getElementById('gameOverlay');
+        document.getElementById('overlayMessage').innerHTML = "🏆 胜利 🏆<br>北欧军团成功瓦解敌方网络";
+        overlay.classList.remove('hidden');
+    }
+
+    function resetGame() {
+        servers = JSON.parse(JSON.stringify(serverData));
+        energy = 120;
+        exploits = 2;
+        selectedServerId = null;
+        gameActive = true;
+        tierRewarded = { 1: false, 2: false, 3: false, 4: false, 5: false };
+
+        if (enemyCounterInterval) clearInterval(enemyCounterInterval);
+        if (regenInterval) clearInterval(regenInterval);
+
+        enemyCounterInterval = setInterval(() => enemyCounter(), 18000);
+        regenInterval = setInterval(() => regenResources(), 2000);
+
+        updateUI();
+        addLog(">>> 渗透行动重置，系统恢复就绪 <<<", "success");
+        document.getElementById('gameOverlay').classList.add('hidden');
+    }
+
+    // ========== 事件绑定 ==========
+    document.querySelectorAll('.attack-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (!gameActive) return;
+            if (!selectedServerId) {
+                addLog("请先点击地图上的服务器选择目标", "warning");
+                return;
+            }
+            const attackType = btn.getAttribute('data-attack');
+            attackServer(selectedServerId, attackType);
+        });
+    });
+
+    document.getElementById('buyExploitBtn').addEventListener('click', () => {
+        if (!gameActive) return;
+        if (energy >= 70) {
+            energy -= 70;
+            exploits++;
+            addLog("🔓 购买成功 +1 漏洞库存", "success");
+            updateUI();
+        } else {
+            addLog(`算力不足 (${energy}/70)`, "warning");
+        }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+    // ========== 启动游戏 ==========
+    enemyCounterInterval = setInterval(() => enemyCounter(), 18000);
+    regenInterval = setInterval(() => regenResources(), 2000);
+    updateUI();
+    addLog("> 35台服务器已部署，5层依赖架构就绪", "success");
+</script>
+</body>
+</html>
